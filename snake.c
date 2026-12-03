@@ -35,3 +35,107 @@ void place_food(void) {
         food.y = rand() % 20 + 1;
     } while (on_snake(food.x, food.y, length));
 }
+// draw the board and the snake
+void draw_game(void) {
+    int i;
+    clear();
+    // draw all four walls
+    for (i = 0; i < SIZE; i++) {
+        mvaddch(0, i, '#');
+        mvaddch(SIZE - 1, i, '#');
+        mvaddch(i, 0, '#');
+        mvaddch(i, SIZE - 1, '#');
+    }
+    // * is food, @ is the head and o is the body
+    mvaddch(food.y, food.x, '*');
+    mvaddch(snake[0].y, snake[0].x, '@');
+    for (i = 1; i < length; i++)
+        mvaddch(snake[i].y, snake[i].x, 'o');
+    mvprintw(SIZE, 0, "Length: %d/%d", length, WIN_LENGTH);
+    mvprintw(SIZE + 1, 0, "Arrow keys | Q to quit");
+    refresh();
+}
+// change direction but dont let it go backwards
+void change_direction(int key) {
+    if (key == KEY_UP && dy == 0) {
+        dx = 0; dy = -1;
+    } else if (key == KEY_DOWN && dy == 0) {
+        dx = 0; dy = 1;
+    } else if (key == KEY_LEFT && dx == 0) {
+        dx = -1; dy = 0;
+    } else if (key == KEY_RIGHT && dx == 0) {
+        dx = 1; dy = 0;
+    }
+}
+
+// move the snake and check if the game is over
+int move_snake(void) {
+    int i, count, eating;
+    int x = snake[0].x + dx;
+    int y = snake[0].y + dy;
+
+    // Hit the wall and it's game over.
+    if (x <= 0 || x >= SIZE - 1 || y <= 0 || y >= SIZE - 1)
+        return -1;
+
+    // did we land on the food?
+    eating = (x == food.x && y == food.y);
+    count = length;
+    // the last piece moves out of the way if we didnt eat
+    if (!eating)
+        count--;
+    if (on_snake(x, y, count))
+        return -1;
+
+    // If we grab food, add one more segment.
+    if (eating)
+        length++;
+    // start from the tail so we dont lose the old positions
+    for (i = length - 1; i > 0; i--)
+        snake[i] = snake[i - 1];
+    // now move the head
+    snake[0].x = x;
+    snake[0].y = y;
+
+    if (length == WIN_LENGTH)
+        return 1;
+    if (eating)
+        place_food();
+    return 0;
+}
+
+// set up the game and keep it running until we win or lose
+int main(void) {
+    int i, key, result = 0;
+    // Use the current time so food locations change each game.
+    srand((unsigned int)time(NULL));
+    // start curses and set up keyboard input
+    initscr();
+    cbreak();
+    noecho();
+    keypad(stdscr, TRUE);
+    curs_set(0);
+    if (LINES < 25 || COLS < 25) {
+        endwin();
+        fprintf(stderr, "Make the terminal at least 25 rows by 25 columns.\n");
+        return 1;
+    }
+
+    // Start with three pieces in the middle.
+    for (i = 0; i < length; i++) {
+        snake[i].x = 11 - i;
+        snake[i].y = 11;
+    }
+    place_food();
+    nodelay(stdscr, TRUE); // dont wait for a key to keep moving
+
+    while (result == 0) {
+        draw_game();
+        napms(SPEED); // slow it down a bit
+        key = getch();
+        if (key == 'q' || key == 'Q')
+            break;
+        change_direction(key);
+        result = move_snake();
+    }
+
