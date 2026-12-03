@@ -120,22 +120,87 @@ int main(void) {
         fprintf(stderr, "Make the terminal at least 25 rows by 25 columns.\n");
         return 1;
     }
+    start_color();
+    use_default_colors();
+
+    init_pair(1, COLOR_YELLOW, -1);
+    init_pair(2, COLOR_GREEN, -1);
+    init_pair(3, COLOR_CYAN, -1);
+    init_pair(4, COLOR_MAGENTA, -1);
+    init_pair(5, COLOR_RED, -1);
 
     // Start with three pieces in the middle.
     for (i = 0; i < length; i++) {
         snake[i].x = 11 - i;
         snake[i].y = 11;
     }
+
     place_food();
-    nodelay(stdscr, TRUE); // dont wait for a key to keep moving
+    nodelay(stdscr, TRUE);
 
     while (result == 0) {
         draw_game();
-        napms(SPEED); // slow it down a bit
+        napms(SPEED);
+
         key = getch();
+
         if (key == 'q' || key == 'Q')
             break;
+
         change_direction(key);
+
+        int old_length = length;
         result = move_snake();
+
+        // Make sparkles rain whenever food is eaten .
+        if (length > old_length) {
+            int sparkle_x[30];
+            int sparkle_y[30];
+
+            for (int j = 0; j < 30; j++) {
+                sparkle_x[j] = rand() % 20 + 1;
+                sparkle_y[j] = rand() % 20;
+            }
+
+            for (int frame = 0; frame < 12; frame++) {
+                draw_game();
+
+                for (int j = 0; j < 30; j++) {
+                    int x = sparkle_x[j];
+                    int y = (sparkle_y[j] + frame) % 20 + 1;
+
+                    attron(COLOR_PAIR(j % 5 + 1) | A_BOLD);
+                    mvaddch(y, x, j % 2 == 0 ? '*' : '+');
+                    attroff(COLOR_PAIR(j % 5 + 1) | A_BOLD);
+                }
+
+                refresh();
+                napms(40);
+            }
+
+            draw_game();
+        }
     }
+
+    nodelay(stdscr, FALSE);
+
+    clear();
+
+    if (length >= WIN_LENGTH)
+        mvprintw(10, 5, "YOU WIN!");
+    else if (key == 'q' || key == 'Q')
+        mvprintw(10, 5, "Game ended.");
+    else
+        mvprintw(10, 5, "GAME OVER!");
+
+    mvprintw(12, 5, "Score: %d", length - 3);
+    mvprintw(14, 5, "Press any key to exit.");
+
+    refresh();
+    getch();
+    endwin();
+
+    return 0;
+}
+
 
